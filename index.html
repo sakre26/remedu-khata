@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RemEdu খরচের খাতা</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, trustworthy money tool for four partners — a shared cashbook.
+   IDEA: a bound hisab khata — ruled pages, a stamped code on every line.
+   PICTURE: the entry form itself with a big live amount + per-person split, then ruled ledger lines.
+   COLOUR and TYPE: RemEdu deep blue field, white panels, one sharp amber accent; Hind Siliguri throughout.
+   LAYOUT: blue band header with key figures, tabs, single calm column of working panels (max 1000px). */
+:root{color-scheme:light dark;--bg:light-dark(#eef3fb,#0c1524);--panel:light-dark(#fff,#13213a);--ink:light-dark(#14213d,#e7eefb);--mut:light-dark(#5b6b86,#9bb0d0);--line:light-dark(#d9e3f2,#24365a);--blue:#1f4fb8;--deep:light-dark(#163a8a,#0f2a66);--acc:#f2a516;--ok:light-dark(#17804a,#4cc98a);--bad:light-dark(#c0392b,#ff8a7a);--soft:light-dark(#e6eefc,#1a2c4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hind Siliguri",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,14px)}
+.money{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#123a8f,#1f5fd1 60%,#2b78e4)}
+#login .panel{width:min(420px,100%)}
+#login[hidden],#app[hidden]{display:none}
+.out{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:10px;padding:6px 12px;margin-left:auto;min-height:40px}
+</style>
+<section id="login" hidden>
+ <form class="panel" id="loginForm">
+  <div class="brand"><div class="mark" style="background:#1f4fb8;color:#fff">Rem</div><h2 style="margin:0">RemEdu খরচের খাতা</h2></div>
+  <p class="hint" style="margin-top:10px">আপনার ইমেইল আর পাসওয়ার্ড দিয়ে ঢুকুন।</p>
+  <label class="f" for="lEmail">ইমেইল</label><input class="t" id="lEmail" type="email" autocomplete="email" required>
+  <label class="f" for="lPass">পাসওয়ার্ড</label><input class="t" id="lPass" type="password" autocomplete="current-password" required>
+  <div class="actions"><button class="btn" type="submit" id="lBtn">লগইন</button></div>
+  <p class="hint" id="lMsg" style="margin-top:12px"></p>
+ </form>
+</section>
+<div id="app" hidden>
+
+<style>
+.top{background:linear-gradient(135deg,#123a8f,#1f5fd1 60%,#2b78e4);color:#fff;padding:22px 0 0}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:44px;height:44px;border-radius:12px;background:#fff;color:#1f4fb8;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+.top h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.1}
+.top .sub{opacity:.85;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 0}
+.kpi{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 14px}
+.kpi b{display:block;font-size:clamp(19px,3vw,26px);line-height:1.2}
+.kpi span{font-size:13px;opacity:.85}
+.tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+.tabs a{flex:none;color:#fff;text-decoration:none;padding:10px 16px;border-radius:12px 12px 0 0;font-weight:600;opacity:.8;min-height:44px}
+.tabs a.on{background:var(--bg);color:var(--ink);opacity:1}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="brand"><div class="mark">Rem</div><div><h1>RemEdu খরচের খাতা</h1><div class="sub">RemEdu – Dreamers of JU · ৪ জনের যৌথ হিসাব</div></div><button class="out" id="logout">লগআউট</button></div>
+  <div class="kpis">
+   <div class="kpi"><span>সর্বমোট খরচ</span><b class="money" id="kTotal">—</b></div>
+   <div class="kpi"><span id="kOpenL">চলতি হিসাব</span><b class="money" id="kOpen">—</b></div>
+   <div class="kpi"><span>চলতি হিসাবে প্রতিজন</span><b class="money" id="kShare">—</b></div>
+   <div class="kpi"><span>এই মাসে</span><b class="money" id="kMonth">—</b></div>
+  </div>
+  <nav class="tabs" id="tabs">
+   <a href="#add" data-v="add">নতুন খরচ</a><a href="#ledger" data-v="ledger">খাতা</a><a href="#members" data-v="members">সদস্য ও হিসাব</a><a href="#summary" data-v="summary">সারাংশ</a>
+  </nav>
+ </div>
+</header>
+
+<style>
+main{padding:22px 0 60px}
+.view{display:none}.view.on{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,26px);box-shadow:0 1px 0 var(--line)}
+.panel+.panel{margin-top:16px}
+h2{font-size:22px;margin:0 0 4px;line-height:1.2}
+.hint{color:var(--mut);font-size:14px;margin:0 0 14px}
+.status{padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14px;margin-bottom:14px}
+.status:empty{display:none}
+label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input.t,select.t,textarea.t{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);font-size:16px}
+textarea.t{min-height:70px;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.seg{display:inline-flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:9px 16px;border-radius:10px;font-weight:600;min-height:42px}
+.seg button.on{background:var(--blue);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-size:15px;min-height:42px}
+.chip.on{border-color:var(--blue);background:var(--soft);font-weight:700;color:var(--blue)}
+.amt{display:flex;align-items:center;border:2px solid var(--blue);border-radius:16px;padding:4px 14px;background:var(--panel)}
+.amt span{font-size:30px;font-weight:700;color:var(--blue)}
+.amt input{border:0;background:none;font-size:clamp(30px,6vw,42px);font-weight:700;width:100%;padding:6px 8px;outline:none}
+.live{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--deep);color:#fff;border-radius:14px;padding:12px 16px;margin-top:12px}
+.live .code{font-weight:700;letter-spacing:.5px;font-size:18px}
+.live small{opacity:.8;display:block;font-size:13px}
+.live b{font-size:22px}
+.btn{border:0;background:var(--blue);color:#fff;font-weight:700;border-radius:12px;padding:12px 22px;min-height:48px;font-size:17px}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.btn.danger{background:none;color:var(--bad);border:1.5px solid var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.rc{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.rc .file{position:relative;overflow:hidden}
+.rc .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.rcinfo{font-size:14px;color:var(--mut)}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap">
+<div class="status" id="status">ডেটা লোড হচ্ছে…</div>
+
+<section class="view" id="v-add">
+ <div class="panel">
+  <h2 id="formTitle">নতুন খরচ লিখুন</h2>
+  <p class="hint">টাকা আর বিবরণ দিলেই হবে — কোড, ভাগ আর হিসাব নিজে তৈরি হবে।</p>
+  <div class="seg" id="kind"><button type="button" data-k="shared" class="on">সবার মধ্যে ভাগ</button><button type="button" data-k="personal">একজনের নিজের খরচ</button></div>
+  <label class="f" for="fAmt">টাকা</label>
+  <div class="amt"><span>৳</span><input id="fAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+  <label class="f" for="fDesc">কী বাবদ খরচ</label>
+  <input class="t" id="fDesc" list="descList" placeholder="যেমন: বাসা ভাড়া, ওয়াইফাই বিল">
+  <datalist id="descList"></datalist>
+  <label class="f">ক্যাটাগরি</label>
+  <div class="chips" id="fCat"></div>
+  <div class="row2">
+   <div><label class="f" for="fDate">তারিখ</label><input class="t" id="fDate" type="date"></div>
+   <div><label class="f" for="fBatch">হিসাব নং</label><select class="t" id="fBatch"></select></div>
+  </div>
+  <div class="row2">
+   <div><label class="f" for="fPaid">টাকা কে দিয়েছে</label><select class="t" id="fPaid"></select></div>
+   <div id="whoWrap"><label class="f" id="whoL">কার কার মধ্যে ভাগ</label><div class="chips" id="fWho"></div></div>
+  </div>
+  <label class="f">রিসিট (ঐচ্ছিক)</label>
+  <div class="rc">
+   <span class="btn alt file" id="upBtn">ছবি / PDF আপলোড<input type="file" id="fFile" accept="image/*,application/pdf"></span>
+   <span class="rcinfo" id="rcInfo"></span>
+  </div>
+  <input class="t" id="fLink" style="margin-top:8px" placeholder="অথবা রিসিটের লিংক দিন (Google Drive ইত্যাদি) — https://…">
+  <label class="f" for="fNote">নোট (ঐচ্ছিক)</label>
+  <textarea class="t" id="fNote" placeholder="যেমন: অক্টোবর–নভেম্বর দুই মাসের"></textarea>
+  <div class="live"><div><small>খরচ-কোড</small><span class="code" id="pCode">—</span></div><div style="text-align:right"><small id="pShareL">প্রতিজনের ভাগ</small><b class="money" id="pShare">৳০</b></div></div>
+  <div class="actions"><button class="btn" id="save">সেভ করুন</button><button class="btn alt" id="cancel" hidden>বাতিল</button><button class="btn danger" id="del" hidden>মুছে ফেলুন</button></div>
+ </div>
+</section>
+
+<style>
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tools>*{flex:1 1 160px}
+.mon{display:flex;justify-content:space-between;align-items:baseline;padding:14px 4px 6px;border-bottom:2px solid var(--ink);margin-top:10px;font-weight:700}
+.ln{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.ln:hover{background:var(--soft)}
+.ln .c{font-size:12px;font-weight:700;color:var(--blue);background:var(--soft);border-radius:8px;padding:3px 8px;white-space:nowrap}
+.ln .d{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.ln .a{font-weight:700;text-align:right}
+.ln .m{grid-column:2/4;font-size:13px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap}
+.ln .m a{color:var(--blue);font-weight:600}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+.pill{font-size:12px;border-radius:999px;padding:2px 10px;font-weight:700}
+.pill.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.pill.open{background:color-mix(in srgb,var(--acc) 22%,transparent);color:light-dark(#8a5a00,#ffc65a)}
+</style>
+<section class="view" id="v-ledger">
+ <div class="panel">
+  <h2>খরচের খাতা</h2>
+  <p class="hint">যেকোনো লাইনে চাপ দিলে এডিট করা যাবে।</p>
+  <div class="tools">
+   <input class="t" id="q" placeholder="খুঁজুন: বিবরণ, কোড, নোট…">
+   <select class="t" id="qBatch"></select>
+   <select class="t" id="qCat"></select>
+  </div>
+  <div id="ledger"></div>
+  <div class="actions"><button class="btn alt" id="dlCsv">CSV ডাউনলোড (Excel-এ খুলুন)</button></div>
+ </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right}
+.bal.pos{color:var(--ok);font-weight:700}.bal.neg{color:var(--bad);font-weight:700}
+.settle{margin:14px 0 0;padding:0;list-style:none}
+.settle li{padding:10px 14px;background:var(--soft);border-radius:12px;margin-top:8px;font-weight:600}
+.memEd{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.memEd .chip button{border:0;background:none;color:var(--bad);font-weight:700;margin-left:6px;padding:0 4px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+<section class="view" id="v-members">
+ <div class="panel">
+  <h2>কার কাছে কত — চলতি হিসাব</h2>
+  <p class="hint" id="openHint">যে হিসাবগুলো এখনো ‘সম্পন্ন’ হয়নি, শুধু সেগুলোর হিসাব।</p>
+  <table class="stack"><thead><tr><th>সদস্য</th><th class="n">টাকা দিয়েছে</th><th class="n">তার ভাগ</th><th class="n">অবস্থা</th></tr></thead><tbody id="balBody"></tbody></table>
+  <ul class="settle" id="settle"></ul>
+ </div>
+ <div class="panel">
+  <h2>হিসাবসমূহ</h2>
+  <p class="hint">সবাই টাকা মিটিয়ে দিলে ‘সম্পন্ন করুন’ চাপুন — পরের খরচ নতুন হিসাবে যাবে।</p>
+  <table class="stack"><thead><tr><th>হিসাব</th><th>সময়কাল</th><th class="n">মোট</th><th class="n">প্রতিজন</th><th>অবস্থা</th><th></th></tr></thead><tbody id="batchBody"></tbody></table>
+ </div>
+ <div class="panel">
+  <h2>সদস্য তালিকা</h2>
+  <div class="memEd" id="memList"></div>
+  <div class="tools" style="margin-top:12px"><input class="t" id="newMem" placeholder="নতুন সদস্যের নাম"><button class="btn alt" id="addMem" style="flex:0 0 auto">যোগ করুন</button></div>
+ </div>
+</section>
+
+<style>
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:15px}
+.bar .tr{height:22px;background:var(--soft);border-radius:6px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.bar .v{text-align:right;font-weight:700}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:7em minmax(0,1fr) 6.5em;font-size:14px}}
+</style>
+<section class="view" id="v-summary">
+ <div class="grid2">
+  <div class="panel"><h2>ক্যাটাগরি অনুযায়ী</h2><p class="hint">সব সময়ের খরচ</p><div class="bars" id="catBars"></div></div>
+  <div class="panel"><h2>মাস অনুযায়ী</h2><p class="hint">সাম্প্রতিক ১২ মাস</p><div class="bars" id="monBars"></div></div>
+ </div>
+ <div class="panel"><h2>কোড গাইড</h2><p class="hint">কোড = ক্যাটাগরি-বছরমাস-ক্রম। যেমন RNT-2610-01 মানে অক্টোবর ২০২৬-এর প্রথম বাসা ভাড়া।</p><table class="stack"><thead><tr><th>কোড</th><th>ক্যাটাগরি</th><th>কী কী পড়বে</th></tr></thead><tbody id="codeBody"></tbody></table></div>
+</section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14213d;color:#fff;padding:12px 16px;border-radius:14px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:9;max-width:92vw}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:var(--acc);font-weight:700;min-height:36px}
+</style>
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastB" hidden>ফিরিয়ে আনুন</button></div>
+
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="app.js"></script>
+</body>
+</html>
